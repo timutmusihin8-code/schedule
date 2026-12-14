@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>Мое расписание</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: transparent; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 4px; }
+        .widget {
+            max-width: 100%; width: 100%; background: rgba(26, 26, 46, 0.85);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border-radius: 24px; padding: 16px 14px 14px 14px;
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1); color: #f0f3fa;
+        }
+        .widget-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 4px; }
+        .widget-header h2 { font-size: 1.3rem; font-weight: 700; background: linear-gradient(135deg, #ffffff, #b3c7ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .date-badge { background: rgba(255, 255, 255, 0.1); padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; color: #ccd9ff; border: 1px solid rgba(255, 255, 255, 0.1); }
+        .schedule-list { display: flex; flex-direction: column; gap: 8px; }
+        .schedule-item { display: flex; align-items: center; background: rgba(20, 30, 50, 0.8); padding: 10px 14px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.05); }
+        .item-time { min-width: 60px; font-weight: 600; display: flex; flex-direction: column; line-height: 1.2; }
+        .item-time .start { font-size: 1rem; font-weight: 700; color: #b7d0ff; }
+        .item-time .end { font-size: 0.65rem; color: #7a8fb0; }
+        .divider { width: 2px; height: 32px; background: #3f5a9c; margin: 0 12px; border-radius: 2px; opacity: 0.5; }
+        .item-info { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+        .subject { font-size: 0.95rem; font-weight: 600; color: #ffffff; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; word-break: break-word; }
+        .room { font-size: 0.7rem; color: #96a9d0; background: rgba(255, 255, 255, 0.05); padding: 2px 8px; border-radius: 12px; width: fit-content; }
+        .current-badge { background: #5b8cff; color: white; font-size: 0.55rem; font-weight: 600; padding: 2px 6px; border-radius: 20px; text-transform: uppercase; }
+        .schedule-item.active { background: rgba(45, 70, 120, 0.9); border-left: 3px solid #6d9aff; box-shadow: 0 4px 12px -4px #2a4a9e; }
+        .delete-btn { display: none; background: rgba(255, 80, 80, 0.2); border: 1px solid rgba(255, 80, 80, 0.4); color: #ff8b8b; width: 28px; height: 28px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; align-items: center; justify-content: center; margin-left: 8px; }
+        .widget.edit-mode .delete-btn { display: flex; }
+        .edit-form { display: none; flex-direction: column; gap: 8px; background: rgba(20, 30, 50, 0.9); border-radius: 16px; padding: 12px; border: 1px solid rgba(91, 140, 255, 0.2); margin-top: 10px; }
+        .widget.edit-mode .edit-form { display: flex; }
+        .edit-form h3 { font-size: 0.85rem; font-weight: 600; color: #b7d0ff; margin-bottom: 2px; }
+        .form-row { display: flex; gap: 6px; flex-wrap: wrap; }
+        .form-row input { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.1); color: #f0f3fa; padding: 8px 10px; border-radius: 10px; font-size: 0.85rem; outline: none; flex: 1; min-width: 0; }
+        .form-row input[type="time"] { flex: 0 0 auto; min-width: 85px; color-scheme: dark; }
+        .add-btn { background: linear-gradient(135deg, #5b8cff, #4070e0); border: none; color: white; padding: 10px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .edit-btn { background: rgba(91, 140, 255, 0.2); border: 1px solid rgba(91, 140, 255, 0.4); color: #b7d0ff; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; cursor: pointer; margin-left: 8px; }
+        .edit-btn.active { background: #5b8cff; color: white; }
+        .widget-footer { margin-top: 10px; padding-top: 8px; font-size: 0.7rem; color: #8fa1c7; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+        .footer-count { background: rgba(255, 255, 255, 0.05); padding: 2px 8px; border-radius: 12px; }
+        .empty-message { text-align: center; padding: 20px 10px; color: #7a8fb0; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+    <div class="widget" id="widget">
+        <div class="widget-header">
+            <h2>📚 Расписание</h2>
+            <div style="display:flex; gap:6px; align-items:center;">
+                <div class="date-badge" id="currentDate">Сегодня</div>
+                <button class="edit-btn" id="editToggleBtn">✏️</button>
+            </div>
+        </div>
+
+        <div class="schedule-list" id="scheduleList"></div>
+
+        <div class="edit-form" id="editForm">
+            <h3>➕ Добавить урок</h3>
+            <div class="form-row">
+                <input type="time" id="newStart" value="08:30" required>
+                <input type="time" id="newEnd" value="09:50" required>
+            </div>
+            <div class="form-row">
+                <input type="text" id="newSubject" placeholder="Предмет" maxlength="30">
+            </div>
+            <div class="form-row">
+                <input type="text" id="newRoom" placeholder="Кабинет" maxlength="20">
+            </div>
+            <button class="add-btn" id="addLessonBtn">Добавить урок</button>
+        </div>
+
+        <div class="widget-footer">
+            <span>🗓️ Всего</span>
+            <span class="footer-count" id="totalLessons">0</span>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const STORAGE_KEY = 'scheduleWidgetData_v1';
+            const DEFAULT_SCHEDULE = [
+                { start: "08:30", end: "09:50", subject: "Математика", room: "каб. 203" },
+                { start: "10:00", end: "11:20", subject: "Русский язык", room: "каб. 105" },
+                { start: "11:50", end: "13:10", subject: "Физика", room: "лаб. 307" },
+                { start: "13:30", end: "14:50", subject: "История", room: "каб. 411" },
+                { start: "15:00", end: "16:20", subject: "Английский язык", room: "каб. 208" }
+            ];
+
+            function loadSchedule() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) return [...DEFAULT_SCHEDULE];
+                    const parsed = JSON.parse(raw);
+                    if (!Array.isArray(parsed)) return [...DEFAULT_SCHEDULE];
+                    return parsed.filter(item => item && typeof item.start === 'string' && typeof item.end === 'string' && typeof item.subject === 'string' && typeof item.room === 'string');
+                } catch (e) { return [...DEFAULT_SCHEDULE]; }
+            }
+
+            function saveSchedule(data) {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+            }
+
+            let scheduleData = loadSchedule();
+            let editMode = false;
+
+            function getCurrentTimeInMinutes() { const now = new Date(); return now.getHours() * 60 + now.getMinutes(); }
+            function parseTime(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+            function formatDateBadge() {
+                const now = new Date();
+                const d = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+                const m = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+                return `${d[now.getDay()]}, ${now.getDate()} ${m[now.getMonth()]}`;
+            }
+            function sortByStartTime(data) { return [...data].sort((a, b) => parseTime(a.start) - parseTime(b.start)); }
+
+            function renderSchedule() {
+                const container = document.getElementById('scheduleList');
+                const totalSpan = document.getElementById('totalLessons');
+                document.getElementById('currentDate').textContent = formatDateBadge();
+                document.getElementById('widget').classList.toggle('edit-mode', editMode);
+                const sorted = sortByStartTime(scheduleData);
+                container.innerHTML = '';
+
+                if (sorted.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'empty-message';
+                    empty.textContent = '📭 Уроков пока нет';
+                    container.appendChild(empty);
+                    totalSpan.textContent = '0';
+                    return;
+                }
+
+                const nowMinutes = getCurrentTimeInMinutes();
+                sorted.forEach((lesson) => {
+                    const isActive = nowMinutes >= parseTime(lesson.start) && nowMinutes < parseTime(lesson.end);
+                    const item = document.createElement('div');
+                    item.className = 'schedule-item' + (isActive ? ' active' : '');
+
+                    const timeDiv = document.createElement('div');
+                    timeDiv.className = 'item-time';
+                    timeDiv.innerHTML = `<span class="start">${lesson.start}</span><span class="end">${lesson.end}</span>`;
+
+                    const divider = document.createElement('div');
+                    divider.className = 'divider';
+
+                    const infoDiv = document.createElement('div');
+                    infoDiv.className = 'item-info';
+                    const subjectDiv = document.createElement('div');
+                    subjectDiv.className = 'subject';
+                    subjectDiv.textContent = lesson.subject;
+                    if (isActive) {
+                        const badge = document.createElement('span');
+                        badge.className = 'current-badge';
+                        badge.textContent = 'Сейчас';
+                        subjectDiv.appendChild(badge);
+                    }
+                    const roomDiv = document.createElement('div');
+                    roomDiv.className = 'room';
+                    roomDiv.textContent = lesson.room;
+                    infoDiv.appendChild(subjectDiv);
+                    infoDiv.appendChild(roomDiv);
+
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'delete-btn';
+                    delBtn.textContent = '×';
+                    delBtn.onclick = (e) => { e.stopPropagation(); deleteLesson(lesson); };
+
+                    item.appendChild(timeDiv);
+                    item.appendChild(divider);
+                    item.appendChild(infoDiv);
+                    item.appendChild(delBtn);
+                    container.appendChild(item);
+                });
+                totalSpan.textContent = sorted.length;
+            }
+
+            function addLesson() {
+                const start = document.getElementById('newStart').value;
+                const end = document.getElementById('newEnd').value;
+                const subject = document.getElementById('newSubject').value.trim();
+                const room = document.getElementById('newRoom').value.trim() || '—';
+                if (parseTime(start) >= parseTime(end)) return alert('Окончание должно быть позже начала');
+                if (!subject) return alert('Введите предмет');
+                scheduleData.push({ start, end, subject, room });
+                saveSchedule(scheduleData);
+                renderSchedule();
+                document.getElementById('newSubject').value = '';
+                document.getElementById('newRoom').value = '';
+            }
+
+            function deleteLesson(lesson) {
+                const idx = scheduleData.findIndex(item => item.start === lesson.start && item.end === lesson.end && item.subject === lesson.subject && item.room === lesson.room);
+                if (idx !== -1) { scheduleData.splice(idx, 1); saveSchedule(scheduleData); renderSchedule(); }
+            }
+
+            document.getElementById('editToggleBtn').onclick = function() {
+                editMode = !editMode;
+                this.classList.toggle('active', editMode);
+                this.textContent = editMode ? '✓' : '✏️';
+                renderSchedule();
+            };
+            document.getElementById('addLessonBtn').onclick = addLesson;
+
+            renderSchedule();
+            setInterval(renderSchedule, 60000);
+            window.addEventListener('beforeunload', () => saveSchedule(scheduleData));
+        })();
+    </script>
+</body>
+</html>
