@@ -1,0 +1,254 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Моё расписание</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #1e293b;
+      display: flex;
+      justify-content: center;
+    }
+
+    .schedule-widget {
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+      border-radius: 20px;
+      background: #ffffff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    .schedule-header h3 {
+      margin: 0 0 16px;
+      font-size: 20px;
+      text-align: center;
+    }
+
+    .schedule-days {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+
+    .day-btn {
+      flex: 1;
+      padding: 10px 0;
+      border: none;
+      border-radius: 10px;
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .day-btn.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .lesson-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 18px;
+    }
+
+    .lesson-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border-left: 5px solid #2563eb;
+    }
+
+    .lesson-time {
+      font-size: 13px;
+      font-weight: 700;
+      color: #2563eb;
+    }
+
+    .lesson-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 3px 0;
+    }
+
+    .lesson-room {
+      font-size: 13px;
+      color: #64748b;
+    }
+
+    .delete-btn {
+      border: none;
+      background: #fee2e2;
+      color: #ef4444;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 14px;
+      padding: 24px 0;
+    }
+
+    .add-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding-top: 16px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .add-form input[name="subject"] {
+      grid-column: span 2;
+    }
+
+    .add-form input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 15px;
+    }
+
+    .add-btn {
+      grid-column: span 2;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="schedule-widget">
+  <div class="schedule-header">
+    <h3>Расписание уроков</h3>
+  </div>
+
+  <div class="schedule-days" id="dayTabs">
+    <button class="day-btn active" data-day="Пн">Пн</button>
+    <button class="day-btn" data-day="Вт">Вт</button>
+    <button class="day-btn" data-day="Ср">Ср</button>
+    <button class="day-btn" data-day="Чт">Чт</button>
+    <button class="day-btn" data-day="Пт">Пт</button>
+    <button class="day-btn" data-day="Сб">Сб</button>
+  </div>
+
+  <ul class="lesson-list" id="lessonList"></ul>
+
+  <form class="add-form" id="addLessonForm">
+    <input type="text" name="subject" placeholder="Предмет (напр. Физика)" required>
+    <input type="text" name="time" placeholder="Время (08:30)" required>
+    <input type="text" name="room" placeholder="Кабинет (204)" required>
+    <button type="submit" class="add-btn">+ Добавить урок</button>
+  </form>
+</div>
+
+<script>
+  const STORAGE_KEY = 'android_schedule_v1';
+  let currentDay = 'Пн';
+
+  let scheduleData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+    'Пн': [
+      { time: '08:30 - 09:15', subject: 'Математика', room: 'Каб. 205' }
+    ],
+    'Вт': [], 'Ср': [], 'Чт': [], 'Пт': [], 'Сб': []
+  };
+
+  const lessonListEl = document.getElementById('lessonList');
+  const dayTabsEl = document.getElementById('dayTabs');
+  const addFormEl = document.getElementById('addLessonForm');
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(scheduleData));
+  }
+
+  function renderLessons() {
+    const lessons = scheduleData[currentDay] || [];
+    lessons.sort((a, b) => a.time.localeCompare(b.time));
+    lessonListEl.innerHTML = '';
+
+    if (lessons.length === 0) {
+      lessonListEl.innerHTML = '<li class="empty-msg">Уроков пока нет</li>';
+      return;
+    }
+
+    lessons.forEach((lesson, index) => {
+      const li = document.createElement('li');
+      li.className = 'lesson-item';
+      li.innerHTML = `
+        <div>
+          <div class="lesson-time">${lesson.time}</div>
+          <div class="lesson-title">${lesson.subject}</div>
+          <div class="lesson-room">${lesson.room}</div>
+        </div>
+        <button class="delete-btn" onclick="deleteLesson(${index})">×</button>
+      `;
+      lessonListEl.appendChild(li);
+    });
+  }
+
+  window.deleteLesson = function(index) {
+    scheduleData[currentDay].splice(index, 1);
+    saveData();
+    renderLessons();
+  };
+
+  dayTabsEl.addEventListener('click', (e) => {
+    if (!e.target.classList.contains('day-btn')) return;
+    document.querySelectorAll('.day-btn').forEach(btn => btn.classList.remove('active'));
+    e.target.classList.add('active');
+    currentDay = e.target.dataset.day;
+    renderLessons();
+  });
+
+  addFormEl.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const formData = new FormData(addFormEl);
+    const newLesson = {
+      subject: formData.get('subject').trim(),
+      time: formData.get('time').trim(),
+      room: formData.get('room').trim()
+    };
+
+    if (!scheduleData[currentDay]) scheduleData[currentDay] = [];
+    scheduleData[currentDay].push(newLesson);
+    saveData();
+    renderLessons();
+    addFormEl.reset();
+  });
+
+  renderLessons();
+</script>
+
+</body>
+</html>
